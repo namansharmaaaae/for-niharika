@@ -2,6 +2,9 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+<meta http-equiv="Pragma" content="no-cache">
+<meta http-equiv="Expires" content="0">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, user-scalable=no">
 <title>For Niharika</title>
 <style>
@@ -183,35 +186,47 @@ const letterEl=document.getElementById('letter'), endingEl=document.getElementBy
 const replayBtn=document.getElementById('replay'), songLink=document.getElementById('song-link');
 const voiceEl=document.getElementById('voice'), voiceBtn=document.getElementById('voice-replay');
 const singEl=document.getElementById('singing'), singBtn=document.getElementById('sing-replay');
-let audioSeq=0,audioArmed=false,singingStarted=false;
+let audioSeq=0,audioArmed=false,singingStarted=false,singingPending=false;
 singEl.loop=true; /* the 30s singing repeats until the site is closed */
 function playEl(el){try{el.currentTime=0;const pr=el.play();if(pr&&pr.catch)pr.catch(()=>{});return pr;}catch(e){}}
 function stopEl(el){try{el.pause();el.currentTime=0;}catch(e){}}
-function playSinging(){stopEl(voiceEl);singingStarted=true;playEl(singEl);}
-/* iOS only lets audio start from a tap: unlock the singing element
-   (muted play+pause) inside the tap, so it can start when the
-   portrait page ends. */
-function unlockEl(el){try{el.muted=true;const pr=el.play();
-  const done=()=>{el.pause();el.currentTime=0;el.muted=false;};
-  if(pr&&pr.then)pr.then(done).catch(()=>{el.muted=false;});else done();}catch(e){el.muted=false;}}
+function playSinging(){stopEl(voiceEl);singingStarted=true;singingPending=false;playEl(singEl);}
+/* NEVER call singEl.play() during opening/portrait. The old muted
+   unlock trick was audible on iOS Safari (muted play kept playing),
+   so the singing leaked onto the photo page. The voice note's own
+   tap-gesture play unlocks audio; if iOS still blocks the delayed
+   singing start, it begins on her next tap instead. */
+function tryStartSinging(){
+  singingStarted=true;stopEl(voiceEl);
+  try{singEl.currentTime=0;const pr=singEl.play();
+    if(pr&&pr.catch)pr.catch(()=>{singingPending=true;});
+    singingPending=false;
+  }catch(e){singingPending=true;}
+}
+document.addEventListener('touchend',()=>{
+  if(singingPending&&sceneIdx>=1)tryStartSinging();
+},{passive:true});
+document.addEventListener('click',()=>{
+  if(singingPending&&sceneIdx>=1)tryStartSinging();
+});
 /* tap to open: ONLY the 7s voice note, during the portrait page.
    The singing starts in gotoScene() when the next page begins. */
 function playVoiceForPortrait(){
-  audioSeq++;audioArmed=true;singingStarted=false;
+  audioSeq++;audioArmed=true;singingStarted=false;singingPending=false;
   voiceEl.onended=null;
-  stopEl(singEl);unlockEl(singEl);
+  stopEl(singEl); /* paused, currentTime 0, never played here */
   playEl(voiceEl);
 }
 /* portrait page over: voice stops, singing starts and loops */
 function startSingingLoop(){
   if(!audioArmed||singingStarted)return;
-  singingStarted=true;stopEl(voiceEl);playEl(singEl);
+  tryStartSinging();
 }
 /* finale pill: voice once more, then back to the singing loop */
 function playVoiceThenSinging(){
   const seq=++audioSeq;let sung=false;
   const startSinging=()=>{if(sung||seq!==audioSeq)return;sung=true;singingStarted=true;playEl(singEl);};
-  stopEl(singEl);unlockEl(singEl);
+  stopEl(singEl);
   voiceEl.onended=startSinging;
   setTimeout(startSinging,7800);
   const pr=playEl(voiceEl);
