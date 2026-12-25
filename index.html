@@ -66,6 +66,11 @@
     animation:breathe 2.4s ease-in-out infinite}
   @keyframes breathe{0%,100%{box-shadow:0 0 0 rgba(232,150,170,0)}50%{box-shadow:0 0 26px rgba(232,150,170,.35)}}
   #open .sub{font-style:italic;color:#9b8296;font-size:14px}
+  #song{width:min(92%,420px);margin-top:6px;cursor:default}
+  #song .song-label{font-style:italic;color:#e8c9d4;font-size:14.5px;margin-bottom:8px}
+  #song .song-label b{color:#f7e3d3;font-weight:400}
+  #song iframe{background:#121212;display:block;width:100%;height:152px;border:0;border-radius:14px;
+    box-shadow:0 10px 34px rgba(0,0,0,.55),0 0 0 1px rgba(232,180,184,.22)}
   /* ending */
   #ending{position:absolute;left:0;right:0;top:9%;z-index:8;text-align:center;pointer-events:none;
     opacity:0;transform:translateY(-12px);transition:all 1.6s ease;padding:0 20px}
@@ -79,9 +84,12 @@
     font-family:Georgia,serif;font-style:italic;font-size:15px;color:#f3dcc4;background:rgba(30,14,28,.7);
     border:1px solid rgba(232,180,184,.5);border-radius:999px;padding:10px 24px;backdrop-filter:blur(8px)}
   #replay.show{opacity:1;transform:translateX(-50%);pointer-events:auto}
-  #mute{position:absolute;top:max(18px,env(safe-area-inset-top));right:16px;z-index:15;width:38px;height:38px;
-    border-radius:50%;border:1px solid rgba(232,180,184,.35);background:rgba(20,10,22,.55);color:#eec9c9;
-    font-size:16px;cursor:pointer;display:none;align-items:center;justify-content:center;backdrop-filter:blur(6px)}
+  #song-link{position:absolute;left:50%;bottom:calc(248px + env(safe-area-inset-bottom));
+    transform:translateX(-50%) translateY(10px);z-index:9;pointer-events:none;opacity:0;
+    transition:all 1s ease .7s;text-decoration:none;font-family:Georgia,serif;font-style:italic;
+    font-size:14.5px;color:#f3dcc4;background:rgba(30,14,28,.7);
+    border:1px solid rgba(232,180,184,.5);border-radius:999px;padding:9px 22px;backdrop-filter:blur(8px)}
+  #song-link.show{opacity:1;transform:translateX(-50%);pointer-events:auto}
   #skip-hint{position:absolute;left:0;right:0;bottom:calc(172px + env(safe-area-inset-bottom));z-index:6;
     text-align:center;font-size:10.5px;letter-spacing:.34em;text-transform:uppercase;color:rgba(238,201,201,.45);
     opacity:0;transition:opacity 1s;pointer-events:none}
@@ -131,6 +139,7 @@
     <div class="names">Naman &nbsp;♥&nbsp; Niharika</div>
     <div class="line">fifteen months, and every one blooms brighter</div>
   </div>
+  <a id="song-link" href="https://open.spotify.com/track/1awtp7rf6ajhGY9BgzCHeZ" target="_blank" rel="noopener">♪ &nbsp;Darkhaast, once more</a>
   <button id="replay">↺ &nbsp;watch it again</button>
   <div id="skip-hint">tap to continue</div>
   <div id="editor">
@@ -138,13 +147,19 @@
       <span id="ed-file">portrait.py</span><span id="ed-status"></span></div>
     <div id="code"></div>
   </div>
-  <button id="mute" aria-label="toggle music">♪</button>
   <div id="open">
     <div class="for">For</div>
     <h1>Niharika</h1>
     <div class="heart">♥</div>
-    <div class="tap">Tap to open</div>
     <div class="sub">something I made for you, line by line</div>
+    <div id="song">
+      <div class="song-label">her song — press play on <b>Darkhaast</b> first, then open</div>
+      <iframe title="Darkhaast — Mithoon, Arijit Singh, Sunidhi Chauhan on Spotify"
+        src="https://open.spotify.com/embed/track/1awtp7rf6ajhGY9BgzCHeZ?utm_source=generator&theme=0"
+        allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"
+        loading="eager"></iframe>
+    </div>
+    <div class="tap">Tap to open</div>
   </div>
 </div>
 <script>
@@ -159,7 +174,7 @@ const captionEl=document.getElementById('caption'), dots=[...document.querySelec
 const editorEl=document.getElementById('editor'), codeEl=document.getElementById('code');
 const fileEl=document.getElementById('ed-file'), statusEl=document.getElementById('ed-status');
 const letterEl=document.getElementById('letter'), endingEl=document.getElementById('ending');
-const replayBtn=document.getElementById('replay'), muteBtn=document.getElementById('mute');
+const replayBtn=document.getElementById('replay'), songLink=document.getElementById('song-link');
 const skipHint=document.getElementById('skip-hint');
 const portraitEl=document.getElementById('portrait-img');
 const scanEl=document.getElementById('scan');
@@ -470,83 +485,179 @@ function drawRose(t,lt){
   ctx.globalAlpha=1;
 }
 
-/* ---------- 3D bouquet ---------- */
-let bouquetPts=[];
-function buildBouquet(){
-  bouquetPts=[];
-  const roseCols=[['#6d0a26','#b01e42','#e0567a'],['#7d0f2e','#c22447','#ef6a8a'],
-    ['#5f081f','#9c183a','#d94f70'],['#8e1736','#cf3357','#f28ba3']];
-  const centers=[];
-  for(let i=0;i<15;i++){const a=i/15*Math.PI*2,ring=i===0?0:(i<7?.52:.92);
-    centers.push({x:Math.cos(a)*ring*.82,y:(i===0?-.66:-.66+(i<7?.14:.42))+Math.sin(a*2)*.05,
-      z:Math.sin(a)*ring*.55,r:i===0?.27:.215});}
-  for(const c of centers){
-    const cols=roseCols[Math.random()*roseCols.length|0];
-    for(let i=0;i<380;i++){
-      const th=Math.random()*Math.PI*2,rr=Math.pow(Math.random(),.55);
-      const petalWave=Math.sin(th*5+rr*4)*.05;
-      const x=c.x+Math.cos(th)*rr*c.r, y=c.y+Math.sin(th)*rr*c.r*.92,
-        z=c.z+(1-rr*rr)*.16+petalWave;
-      const band=Math.sin(th*5-rr*7)>0.55;const col=rr>.93?cols[0]:band?cols[2]:rr<.3?cols[0]:rr<.72?cols[1]:cols[2];
-      bouquetPts.push({x,y,z,col,size:rnd(1.3,2.3),delay:rnd(0,.5)+.25});
-    }
-    /* green leaves peeking between roses */
-    for(let i=0;i<26;i++){const th=Math.random()*Math.PI*2;
-      bouquetPts.push({x:c.x+Math.cos(th)*c.r*1.25,y:c.y+Math.sin(th)*c.r*.7+.08,
-        z:c.z-.12,col:Math.random()<.5?'#256b41':'#2e7d4f',size:rnd(1.6,2.6),delay:rnd(.1,.6)});}
-  }
-  /* silver wrap cone */
-  for(let i=0;i<3000;i++){
-    const v=Math.pow(Math.random(),.8),th=Math.random()*Math.PI*2;
-    const rad=lerp(.78,.10,v),x=Math.cos(th)*rad,z=Math.sin(th)*rad*.72;
-    const y=lerp(-.28,1.02,v);
-    const shade=.68+.32*Math.max(0,Math.cos(th-.7))*(1-v*.4);
-    const foldShade=.85+.15*Math.sin(th*9);
-    const base=Math.round(242*shade*foldShade);
-    bouquetPts.push({x,y,z,col:`rgb(${base},${Math.round(base*.94)},${Math.round(base*1.02)})`,
-      size:rnd(1.7,2.8),delay:rnd(0,.45)});
-  }
-  /* paper sheets flaring at top */
-  for(let i=0;i<300;i++){const th=Math.random()*Math.PI*2,v=Math.random();
-    const rad=lerp(.80,.94,v);
-    bouquetPts.push({x:Math.cos(th)*rad,y:lerp(-.30,-.58,v),z:Math.sin(th)*rad*.72,
-      col:'rgba(238,214,224,0.85)',size:rnd(1.6,2.6),delay:rnd(0,.4)});}
-  /* ribbon bow */
-  for(const s of[-1,1])for(let i=0;i<240;i++){
-    const th=Math.random()*Math.PI*2,rr=Math.sqrt(Math.random());
-    bouquetPts.push({x:s*.28+Math.cos(th)*rr*.26,y:.44+Math.sin(th)*rr*.14,z:.52+Math.cos(th)*.05,
-      col:Math.random()<.5?'#c22a4e':'#e8567c',size:rnd(1.7,2.7),delay:rnd(.5,.9)});}
-  for(let i=0;i<120;i++)bouquetPts.push({x:rnd(-.07,.07),y:.44+rnd(-.07,.07),z:.58,
-    col:'#ef6a8a',size:rnd(1.8,2.8),delay:rnd(.55,.9)});
-  for(const p of bouquetPts){const a=rnd(0,6.28),r=rnd(1.6,3.2);
-    p.sx=Math.cos(a)*r;p.sy=rnd(-1.6,1.6);p.sz=Math.sin(a)*r;}
-}
-buildBouquet();
+/* ---------- finale bouquet, recreated from Naman's reference photo ----------
+   deep-red + soft-pink roses, baby's-breath, blush-pink inner wrap,
+   cream outer wrap, shiny red ribbon bow. Drawn as layered shapes
+   (not points) so it reads instantly as a proper florist bouquet. */
 let dragAngle=0,dragVel=0,dragging=false,lastX=0;
 const riseHearts=Array.from({length:14},()=>({x:rnd(.08,.92),y:Math.random(),s:rnd(5,11),sp:rnd(.03,.07),ph:rnd(0,6.28)}));
+function seeded(seed){return()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296;};}
+const RED={dark:'#4d0618',deep:'#7d0f2e',mid:'#a31636',light:'#c92a4a',hi:'#ef7d97'};
+const PINK={dark:'#8e3a5c',deep:'#b84a72',mid:'#dd7ba0',light:'#f0a3bc',hi:'#ffd3df'};
+/* rose heads on a dome: x,y in bouquet units, z depth, r radius, c colour */
+const ROSES=[
+ {x:-.62,y:-.52,z:-.35,r:.30,c:PINK},{x:-.22,y:-.66,z:-.45,r:.31,c:RED},
+ {x:.24,y:-.68,z:-.45,r:.31,c:RED},{x:.64,y:-.50,z:-.35,r:.29,c:PINK},
+ {x:-.72,y:-.18,z:-.05,r:.34,c:RED},{x:-.28,y:-.30,z:-.12,r:.33,c:PINK},
+ {x:.20,y:-.32,z:-.12,r:.34,c:RED},{x:.70,y:-.14,z:-.05,r:.33,c:PINK},
+ {x:-.44,y:.10,z:.30,r:.38,c:RED},{x:.02,y:.16,z:.38,r:.40,c:PINK},
+ {x:.50,y:.08,z:.30,r:.38,c:RED}];
+const breathRnd=seeded(20261226);
+const BREATH=Array.from({length:110},()=>{
+  const a=breathRnd()*Math.PI*2,rr=.35+breathRnd()*.75;
+  return{x:Math.cos(a)*rr*1.02,y:-.42+Math.sin(a)*rr*.62+(breathRnd()-.5)*.18,
+    z:(breathRnd()-.5)*.7,s:.7+breathRnd()*1.1,white:breathRnd()<.62,
+    ph:breathRnd()*6.28,delay:breathRnd()};});
+const LEAVES=[[-.85,-.30,-.2],[-.05,-.52,-.3],[.88,-.34,-.2],[-.55,.02,.1],
+  [.34,-.02,.12],[.05,-.78,-.5],[-.95,.05,0],[.95,.02,0]];
+function roseHead(x,y,r,pal,open,spin){
+  /* outer petals */
+  const layers=[{n:9,len:1.02,wid:.55,sh:[pal.deep,pal.mid,pal.light],off:0},
+    {n:8,len:.84,wid:.52,sh:[pal.mid,pal.light,pal.hi],off:.45},
+    {n:6,len:.62,wid:.48,sh:[pal.deep,pal.mid,pal.light],off:1.0},
+    {n:5,len:.42,wid:.44,sh:[pal.mid,pal.light,pal.hi],off:1.7}];
+  for(const L of layers)for(let i=0;i<L.n;i++){
+    const a=L.off+spin+i/L.n*Math.PI*2;
+    petal(x+Math.cos(a)*r*.14,y+Math.sin(a)*r*.14,r*L.len,r*L.wid,a+Math.PI/2,open,L.sh);}
+  /* spiral centre */
+  const g=ctx.createRadialGradient(x-r*.06,y-r*.08,r*.02,x,y,r*.30);
+  g.addColorStop(0,pal.hi);g.addColorStop(.55,pal.light);g.addColorStop(1,pal.deep);
+  ctx.fillStyle=g;ctx.beginPath();ctx.arc(x,y,r*.29*open,0,7);ctx.fill();
+  ctx.strokeStyle=pal.dark;ctx.globalAlpha*=.55;ctx.lineWidth=Math.max(1.1,r*.032);ctx.lineCap='round';
+  for(let i=0;i<3;i++){ctx.beginPath();
+    ctx.arc(x,y,r*(.17-i*.05)*open,spin+i*2.1,spin+i*2.1+4.4);ctx.stroke();}ctx.globalAlpha/=.55;
+  /* dewy highlight */
+  ctx.globalAlpha*=.5;ctx.fillStyle='#fff';
+  ctx.beginPath();ctx.arc(x-r*.34,y-r*.38,r*.05,0,7);ctx.fill();ctx.globalAlpha/=.5;
+}
+function wrapSheet(pts,stops,alpha){
+  const g=ctx.createLinearGradient(pts[0][0],pts[0][1],pts[2][0],pts[2][1]);
+  stops.forEach((c,i)=>g.addColorStop(i/(stops.length-1),c));
+  ctx.globalAlpha=alpha;ctx.fillStyle=g;ctx.beginPath();
+  pts.forEach((p,i)=>i?ctx.lineTo(p[0],p[1]):ctx.moveTo(p[0],p[1]));
+  ctx.closePath();ctx.fill();
+  ctx.strokeStyle='rgba(120,70,80,.18)';ctx.lineWidth=1;ctx.stroke();ctx.globalAlpha=1;
+}
 function drawBouquet(t,lt){
-  const cx=W/2,cy=H*.455,scale=Math.min(W*.375,165);
-  const glow=ctx.createRadialGradient(cx,cy-40,10,cx,cy-40,scale*2.2);
-  glow.addColorStop(0,'rgba(224,86,122,.22)');glow.addColorStop(1,'transparent');
-  ctx.fillStyle=glow;ctx.fillRect(cx-scale*2.3,cy-scale*2.3,scale*4.6,scale*4.6);
+  const cx=W/2,cy=H*.465,S=Math.min(W*.345,140);
+  const glow=ctx.createRadialGradient(cx,cy-30,10,cx,cy-30,S*2.3);
+  glow.addColorStop(0,'rgba(232,120,150,.24)');glow.addColorStop(1,'transparent');
+  ctx.fillStyle=glow;ctx.fillRect(cx-S*2.4,cy-S*2.4,S*4.8,S*4.8);
   if(!dragging){dragAngle+=dragVel;dragVel*=.95;}
-  const rotY=Math.sin(t*.32)*.42+dragAngle, rotX=.10+Math.sin(t*.23)*.05;
-  const cosY=Math.cos(rotY),sinY=Math.sin(rotY),cosX=Math.cos(rotX),sinX=Math.sin(rotX);
-  const proj=drawBouquet._pool||(drawBouquet._pool=[]);let pn=0;
-  for(const p of bouquetPts){
-    const k=ease((lt-.2-p.delay*4.6)/3.4);if(k<=0)continue;
-    const x=lerp(p.sx,p.x,k),y=lerp(p.sy,p.y,k)+Math.sin(t*1.1+p.delay*8)*.012*k,z=lerp(p.sz,p.z,k);
-    let X=x*cosY+z*sinY, Z=-x*sinY+z*cosY;
-    let Y=y*cosX-Z*sinX; Z=y*sinX+Z*cosX;
-    const persp=2.6/(2.6+Z);
-    const o=proj[pn]||(proj[pn]={});pn++;
-    o.sx=cx+X*scale*persp;o.sy=cy+Y*scale*persp;o.z=Z;
-    o.size=p.size*persp*(0.6+0.4*k);o.col=p.col;
-    o.a=clamp(k*1.4,0,1)*clamp(1.15-Z*.35,.35,1);
+  const rotY=Math.sin(t*.30)*.38+dragAngle;
+  const cosY=Math.cos(rotY),sinY=Math.sin(rotY);
+  const bob=Math.sin(t*1.05)*4;
+  /* project bouquet unit -> screen, with depth parallax for drag rotation */
+  const P=(x,y,z)=>{const X=x*cosY+z*sinY,Z=-x*sinY+z*cosY;
+    const persp=2.7/(2.7+Z);return[cx+X*S*persp,cy+bob+y*S*persp,persp];};
+  const wrapK=easeIO(lt/2.6);            /* wrap assembles first */
+  const bowK=easeIO((lt-6.2)/1.4);       /* bow ties last */
+  /* ---- back wrap: cream outer sheets flaring wide ---- */
+  if(wrapK>0){
+    const a=wrapK;
+    wrapSheet([P(-1.18,-.34,-.55),P(-.30,-.62,-.6),P(0,.72,-.3),P(-.55,.55,-.4)],
+      ['#f7ead2','#efe0c4','#e2cda6'],a);
+    wrapSheet([P(1.18,-.34,-.55),P(.30,-.62,-.6),P(0,.72,-.3),P(.55,.55,-.4)],
+      ['#fbf2dd','#f3e5c9','#e6d2ac'],a);
+    /* blush-pink inner wrap, the colour right behind the roses */
+    wrapSheet([P(-1.02,-.22,-.35),P(-.25,-.55,-.42),P(0,.62,-.2),P(-.48,.48,-.3)],
+      ['#f6cdd6','#efaebe','#e293a9'],a);
+    wrapSheet([P(1.02,-.22,-.35),P(.25,-.55,-.42),P(0,.62,-.2),P(.48,.48,-.3)],
+      ['#f9d7de','#f3bcc9','#e8a3b5'],a);
   }
-  proj.length=pn;proj.sort((a,b)=>b.z-a.z);
-  for(const p of proj){ctx.globalAlpha=p.a;ctx.fillStyle=p.col;
-    ctx.fillRect(p.sx-p.size/2,p.sy-p.size/2,p.size,p.size);}
+  /* ---- leaves behind/between roses ---- */
+  LEAVES.forEach((L,i)=>{
+    const k=easeIO((lt-2.2-i*.18)/1.6);if(k<=0)return;
+    const[x,y,ps]=P(L[0],L[1],L[2]);
+    ctx.save();ctx.translate(x,y);ctx.rotate(L[0]*.9);ctx.scale(k*ps*.72,k*ps*.72);
+    const lg=ctx.createLinearGradient(0,0,S*.34,0);
+    lg.addColorStop(0,'#1e5c38');lg.addColorStop(1,'#47996a');
+    ctx.fillStyle=lg;ctx.beginPath();ctx.moveTo(0,0);
+    ctx.bezierCurveTo(S*.14,-S*.13,S*.30,-S*.10,S*.38,0);
+    ctx.bezierCurveTo(S*.28,S*.10,S*.12,S*.09,0,0);ctx.fill();ctx.restore();});
+  /* ---- baby's-breath behind roses ---- */
+  const breath=(front)=>{
+    for(const b of BREATH){
+      if(front!==(b.z>.05))continue;
+      const k=easeIO((lt-3.6-b.delay*2.6)/1.4);if(k<=0)continue;
+      const[x,y,ps]=P(b.x,b.y+Math.sin(t*1.4+b.ph)*.008,b.z);
+      const[bx,by]=P(b.x*.45,.28,b.z-.15);
+      ctx.globalAlpha=.34*k;ctx.strokeStyle='#7fae7a';ctx.lineWidth=1;
+      ctx.beginPath();ctx.moveTo(bx,by);
+      ctx.quadraticCurveTo((bx+x)/2+(b.ph-3)*3,(by+y)/2,x,y);ctx.stroke();
+      ctx.globalAlpha=k;
+      if(b.white){ctx.fillStyle='#fffaf2';
+        for(let j=0;j<5;j++){const a=j/5*Math.PI*2+b.ph;
+          ctx.beginPath();ctx.arc(x+Math.cos(a)*2.6*b.s*ps,y+Math.sin(a)*2.6*b.s*ps,
+            2.1*b.s*ps,0,7);ctx.fill();}
+        ctx.fillStyle='#f2d492';ctx.beginPath();ctx.arc(x,y,1.5*b.s*ps,0,7);ctx.fill();
+      }else{ctx.fillStyle='#a9c98e';ctx.beginPath();
+        ctx.arc(x,y,2.3*b.s*ps,0,7);ctx.fill();}
+    }
+    ctx.globalAlpha=1;};
+  breath(false);
+  /* ---- roses, back row to front, popping in one by one ---- */
+  [...ROSES].sort((a,b)=>a.z-b.z).forEach((R,i)=>{
+    const k=easeIO((lt-1.1-i*.42)/1.7);if(k<=0)return;
+    const fly=1-k;
+    const[x,y,ps]=P(R.x+fly*Math.sign(R.x||.1)*.55,R.y-fly*.55,R.z);
+    ctx.globalAlpha=clamp(k*1.6,0,1);
+    roseHead(x,y,R.r*S*ps*(0.35+0.65*k),R.c,0.45+0.55*k,i*1.37+Math.sin(t*.4+i)*.02);
+    ctx.globalAlpha=1;});
+  breath(true);
+  /* ---- front wrap cone over the stems ---- */
+  if(wrapK>0){
+    const a=wrapK,neckY=.78;
+    /* pink front band */
+    wrapSheet([P(-.92,.18,.30),P(-.40,.44,.42),P(0,neckY,.30),P(-.30,.72,.36)],
+      ['#f3bcc9','#efaebe','#e293a9'],a);
+    wrapSheet([P(.92,.18,.30),P(.40,.44,.42),P(0,neckY,.30),P(.30,.72,.36)],
+      ['#f9d7de','#f3bcc9','#e8a3b5'],a);
+    wrapSheet([P(-.40,.44,.42),P(.40,.44,.42),P(0,neckY,.30)],
+      ['#f6cdd6','#f0b3c2','#e59db1'],a);
+    /* cream cone below the pink, tapering to the hand point */
+    wrapSheet([P(-.72,.52,.34),P(-.18,.80,.40),P(0,1.72,.18),P(-.34,1.05,.30)],
+      ['#fbf2dd','#f1e2c6','#e0c9a2'],a);
+    wrapSheet([P(.72,.52,.34),P(.18,.80,.40),P(0,1.72,.18),P(.34,1.05,.30)],
+      ['#fff8ea','#f6ead0','#e8d4ae'],a);
+    wrapSheet([P(-.18,.80,.40),P(.18,.80,.40),P(0,1.72,.18)],
+      ['#f7ead2','#efe0c4','#e2cda6'],a);
+    /* soft fold lines */
+    ctx.globalAlpha=.20*a;ctx.strokeStyle='#b08d5f';ctx.lineWidth=1.4;
+    for(const fx of[-.45,-.2,.2,.45]){const[x1,y1]=P(fx,.62,.44),[x2,y2]=P(fx*.25,1.55,.26);
+      ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.stroke();}
+    ctx.globalAlpha=1;
+  }
+  /* ---- shiny red ribbon bow at the neck ---- */
+  if(bowK>0){
+    const[bx,by,ps]=P(0,.86,.52),bw=S*.40*ps*bowK,bh=S*.20*ps*bowK;
+    for(const s of[-1,1]){
+      const g=ctx.createLinearGradient(bx,by-bh,bx+s*bw,by+bh);
+      g.addColorStop(0,'#f0567c');g.addColorStop(.45,'#d81f47');g.addColorStop(1,'#9c1230');
+      ctx.fillStyle=g;ctx.beginPath();
+      ctx.moveTo(bx,by);
+      ctx.bezierCurveTo(bx+s*bw*.55,by-bh*1.25,bx+s*bw*1.15,by-bh*.55,bx+s*bw,by+bh*.1);
+      ctx.bezierCurveTo(bx+s*bw*.8,by+bh*.75,bx+s*bw*.35,by+bh*.55,bx,by);
+      ctx.fill();
+      ctx.strokeStyle='rgba(255,190,205,.55)';ctx.lineWidth=2;
+      ctx.beginPath();ctx.moveTo(bx+s*bw*.18,by-bh*.28);
+      ctx.quadraticCurveTo(bx+s*bw*.6,by-bh*.72,bx+s*bw*.88,by-bh*.18);ctx.stroke();
+      /* ribbon tails */
+      ctx.fillStyle='#c2183f';ctx.beginPath();
+      ctx.moveTo(bx+s*bw*.12,by+bh*.3);ctx.lineTo(bx+s*bw*.62,by+bh*1.55);
+      ctx.lineTo(bx+s*bw*.34,by+bh*1.5);ctx.lineTo(bx+s*bw*.05,by+bh*.95);
+      ctx.closePath();ctx.fill();}
+    const kg=ctx.createRadialGradient(bx-3,by-4,2,bx,by,S*.10*ps);
+    kg.addColorStop(0,'#ff8fab');kg.addColorStop(1,'#b31236');
+    ctx.fillStyle=kg;ctx.beginPath();
+    ctx.ellipse(bx,by,S*.085*ps*bowK,S*.11*ps*bowK,0,0,7);ctx.fill();
+  }
+  /* sparkles while assembling */
+  if(lt<8.5)for(let i=0;i<26;i++){
+    const ph=i*2.399,tv=(lt*.14+i/26)%1;
+    const x=cx+Math.cos(ph+t*.6)*S*(1.25-tv*.75),y=cy-S*.9+tv*S*2.1;
+    ctx.globalAlpha=Math.sin(tv*Math.PI)*.8;ctx.fillStyle='#ffe3ec';
+    ctx.beginPath();ctx.arc(x,y,1.8,0,7);ctx.fill();}
   ctx.globalAlpha=1;
   /* rising hearts */
   if(lt>5.5)for(const h of riseHearts){
@@ -639,45 +750,8 @@ function drawConstellation(t,lt){
     ctx.fillText('written in the stars, apparently',cx,cy+40);ctx.globalAlpha=1;}
 }
 
-/* ---------- music: gentle generated piano-ish arpeggio ---------- */
-let audio=null,master=null,muted=false,musicTimer=null;
-function startMusic(){
-  if(audio)return;
-  try{
-    audio=new (window.AudioContext||window.webkitAudioContext)();
-    master=audio.createGain();master.gain.value=0;
-    const lp=audio.createBiquadFilter();lp.type='lowpass';lp.frequency.value=2400;
-    const delay=audio.createDelay();delay.delayTime.value=.34;
-    const fb=audio.createGain();fb.gain.value=.32;
-    const wet=audio.createGain();wet.gain.value=.25;
-    master.connect(lp);lp.connect(audio.destination);
-    lp.connect(delay);delay.connect(fb);fb.connect(delay);delay.connect(wet);wet.connect(audio.destination);
-    master.gain.linearRampToValueAtTime(.16,audio.currentTime+2.5);
-    const chords=[[220,261.63,329.63,392],[174.61,220,261.63,329.63],
-      [261.63,329.63,392,493.88],[196,246.94,293.66,392]];
-    let step=0;
-    const note=(freq,when,vol,dur)=>{
-      const o=audio.createOscillator(),o2=audio.createOscillator(),g=audio.createGain();
-      o.type='sine';o.frequency.value=freq;o2.type='triangle';o2.frequency.value=freq*2;
-      const g2=audio.createGain();g2.gain.value=.18;
-      g.gain.setValueAtTime(0,when);g.gain.linearRampToValueAtTime(vol,when+.02);
-      g.gain.exponentialRampToValueAtTime(.0001,when+dur);
-      o.connect(g);o2.connect(g2);g2.connect(g);g.connect(master);
-      o.start(when);o2.start(when);o.stop(when+dur+.1);o2.stop(when+dur+.1);};
-    const tick=()=>{
-      if(!audio)return;
-      const bar=(step/8|0)%4,idx=step%8,ch=chords[bar];
-      const seq=[0,1,2,3,2,1,2,3];
-      note(ch[seq[idx]]*2,audio.currentTime+.05,idx%2?.10:.16,1.6);
-      if(idx===0)note(ch[0]/1,audio.currentTime+.05,.20,3.4);
-      if(idx===4)note(ch[0]*1.5,audio.currentTime+.05,.08,2.2);
-      step++;musicTimer=setTimeout(tick,430);};
-    tick();
-  }catch(e){/* music optional */}
-}
-muteBtn.onclick=e=>{e.stopPropagation();muted=!muted;
-  muteBtn.textContent=muted?'✕':'♪';muteBtn.style.opacity=muted?.55:1;
-  if(master)master.gain.linearRampToValueAtTime(muted?0:.16,audio.currentTime+.4);};
+/* music: Darkhaast via the official Spotify embed on the opening screen.
+   No generated piano any more — two musics would clash. */
 
 /* ---------- code typing ---------- */
 let typeTimer=null;
@@ -718,7 +792,7 @@ const SCENES=[
  {dur:10,caption:'and if you look up…',file:'stars.py',status:'connecting the stars',
   code:['def constellation():','    stars = find(30)','    connect(stars, shape="heart")','    return "N ♥ N"']},
  {dur:999,caption:'',file:'bouquet.py',status:'drag to rotate ♥',
-  code:['def bouquet(t):','    roses = gather(15, red=True)','    wrap(roses, silver=True)','    tie(ribbon, bow=True)','    return forever(you, me)']},
+  code:['def bouquet(t):','    roses = red(6) + pink(5)','    sprinkle(babys_breath)','    wrap(blush=True, cream=True)','    tie(ribbon, bow="red")','    return forever(you, me)']},
 ];
 let started=false,sceneIdx=-1,sceneStart=0,globalT=0,lastTs=0,transition=0,portraitFallback=null;
 function setCaption(txt){captionEl.classList.remove('show');
@@ -741,10 +815,10 @@ function gotoScene(i){
   letterEl.classList.toggle('show',i===3);
   if(i===3){[...letterEl.querySelectorAll('p')].forEach((p,j)=>{
     p.classList.remove('in');setTimeout(()=>{if(sceneIdx===3)p.classList.add('in');},2000+j*1750);});}
-  endingEl.classList.remove('show');replayBtn.classList.remove('show');
+  endingEl.classList.remove('show');replayBtn.classList.remove('show');songLink.classList.remove('show');
   skipHint.classList.toggle('show',i<7);
   if(i===7)setTimeout(()=>{if(sceneIdx===7){endingEl.classList.add('show');
-    replayBtn.classList.add('show');}},8800);
+    replayBtn.classList.add('show');songLink.classList.add('show');}},8800);
 }
 function frame(ts){
   requestAnimationFrame(frame);
@@ -775,10 +849,12 @@ resize();requestAnimationFrame(frame);
 
 /* ---------- interaction ---------- */
 const openEl=document.getElementById('open');
+const songEl=document.getElementById('song');
+['click','pointerdown','touchstart'].forEach(ev=>
+  songEl.addEventListener(ev,e=>e.stopPropagation()));
 openEl.addEventListener('click',()=>{
   openEl.classList.add('gone');started=true;globalT=0;
-  editorEl.classList.add('show');muteBtn.style.display='flex';
-  startMusic();if(audio&&audio.state==='suspended')audio.resume();
+  editorEl.classList.add('show');
   gotoScene(0);
 });
 let downX=0,downY=0,downT=0,moved=0;
@@ -793,7 +869,7 @@ replayBtn.onclick=e=>{e.stopPropagation();dragAngle=0;gotoScene(0);};
 /* deep-link for testing: ?scene=2 */
 const qs=new URLSearchParams(location.search);
 if(qs.has('scene')){openEl.classList.add('gone');started=true;editorEl.classList.add('show');
-  muteBtn.style.display='flex';gotoScene(clamp(+qs.get('scene')||0,0,7));}
+  gotoScene(clamp(+qs.get('scene')||0,0,7));}
 </script>
 </body>
 </html>
