@@ -1,0 +1,363 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>For Niharika</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { height: 100%; background: #05050d; overflow: hidden; }
+  body { display: flex; align-items: center; justify-content: center;
+         font-family: Georgia, 'Times New Roman', serif; }
+  #stage {
+    position: relative;
+    width: min(100vw, calc(100dvh * 9 / 16));
+    aspect-ratio: 9 / 16;
+    container-type: inline-size;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+    user-select: none;
+  }
+  canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+
+  /* closing message */
+  #message {
+    position: absolute; left: 4%; right: 4%; bottom: 24.6%;
+    text-align: center; opacity: 0; transform: translateY(10px);
+    transition: opacity 1.4s ease, transform 1.4s ease;
+    pointer-events: none;
+  }
+  #message.show { opacity: 1; transform: none; }
+  #message h1 { font-size: 5.15cqw; font-weight: 400; color: #ffe2e9;
+                letter-spacing: .01em; white-space: nowrap; }
+  #message p  { font-size: 2.95cqw; font-style: italic; color: #e8b4c4;
+                margin-top: 1.2cqw; }
+
+  /* fake code-editor window */
+  #editor {
+    position: absolute; left: 7.8%; right: 7.8%; bottom: 3.6%;
+    height: 19.6%;
+    background: rgba(16,18,28,.94);
+    border: 1px solid rgba(90,100,140,.55);
+    border-radius: 2.5cqw;
+    overflow: hidden;
+    pointer-events: none;
+  }
+  #titlebar {
+    height: 20%; background: #181b28;
+    display: flex; align-items: center; padding: 0 3.5cqw; gap: 2cqw;
+  }
+  .dot { width: 2.2cqw; height: 2.2cqw; border-radius: 50%; flex: none; }
+  #titlebar span {
+    flex: 1; text-align: center; color: #aab4cd;
+    font-family: -apple-system, 'Segoe UI', Roboto, sans-serif;
+    font-size: 2.25cqw; margin-right: 9cqw;
+  }
+  #code {
+    padding: 1.6cqw 3cqw;
+    font-family: ui-monospace, Consolas, Menlo, monospace;
+    font-size: 1.78cqw; line-height: 1.38; color: #d6deeb;
+    white-space: pre;
+  }
+  #code .ln { color: #5a6482; display: inline-block; width: 4.2cqw; }
+  #cursor {
+    display: inline-block; width: 1.25cqw; height: 2.1cqw;
+    background: #dce4f5; vertical-align: -0.35cqw;
+    animation: blink 1s steps(1) infinite;
+  }
+  @keyframes blink { 50% { opacity: 0; } }
+
+  #hint {
+    position: absolute; left: 0; right: 0; bottom: 1.4%;
+    text-align: center; color: rgba(190,198,220,.55);
+    font-family: -apple-system, 'Segoe UI', Roboto, sans-serif;
+    font-size: 2cqw; letter-spacing: .18em; text-transform: uppercase;
+    opacity: 0; transition: opacity 1s ease; pointer-events: none;
+  }
+  #hint.show { opacity: 1; }
+</style>
+</head>
+<body>
+<div id="stage" title="Tap to replay">
+  <canvas id="cv" width="1080" height="1920"></canvas>
+  <div id="message">
+    <h1>Happy Monthly Anniversary, Niharika</h1>
+    <p>every month with you blooms brighter</p>
+  </div>
+  <div id="editor">
+    <div id="titlebar">
+      <div class="dot" style="background:#ff5f56"></div>
+      <div class="dot" style="background:#ffbd2e"></div>
+      <div class="dot" style="background:#27c93f"></div>
+      <span>rose_day.py</span>
+    </div>
+    <div id="code"></div>
+  </div>
+  <div id="hint">tap to replay</div>
+</div>
+
+<script>
+'use strict';
+/* ------------------------------------------------------------------ */
+/*  A rose bouquet drawn entirely with code.                           */
+/*  The bouquet is first painted on an off-screen canvas (roses =     */
+/*  layered petals + spiral hearts, wrap = folded paper cone), then   */
+/*  sampled into ~9,000 glowing particles that fly in from sparkles.  */
+/* ------------------------------------------------------------------ */
+const NAME = 'Niharika';
+const W = 720, H = 1280;                 // logical portrait canvas
+const cv = document.getElementById('cv');
+const ctx = cv.getContext('2d');
+ctx.scale(cv.width / W, cv.height / H);  // crisp on retina screens
+
+/* tiny seeded RNG so the bouquet is the same every visit */
+let seed = 14;
+function rnd() {
+  seed |= 0; seed = seed + 0x6D2B79F5 | 0;
+  let t = Math.imul(seed ^ seed >>> 15, 1 | seed);
+  t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+  return ((t ^ t >>> 14) >>> 0) / 4294967296;
+}
+const shade = (c, f) =>
+  `rgb(${c.map(v => Math.max(0, Math.min(255, Math.round(v * f)))).join(',')})`;
+
+/* ---------------- painting the bouquet (the "target") -------------- */
+function petal(g, cx, cy, rx, ry, deg, fill) {
+  g.beginPath();
+  g.ellipse(cx, cy, rx, ry, deg * Math.PI / 180, 0, 2 * Math.PI);
+  g.fillStyle = fill; g.fill();
+}
+function rose(g, cx, cy, r, base) {
+  g.beginPath(); g.arc(cx, cy, r * 1.06, 0, 2 * Math.PI);
+  g.fillStyle = shade(base, 0.22); g.fill();
+  for (let i = 0; i < 7; i++) {                       // outer petals
+    const a = (360 * i / 7 + rnd() * 24 - 12) * Math.PI / 180;
+    petal(g, cx + r * .52 * Math.cos(a), cy + r * .52 * Math.sin(a),
+          r * .55, r * .40, a * 180 / Math.PI, shade(base, .48 + rnd() * .24));
+  }
+  for (let i = 0; i < 6; i++) {                       // brighter inner ring
+    const a = (360 * i / 6 + 30 + rnd() * 20 - 10) * Math.PI / 180;
+    petal(g, cx + r * .34 * Math.cos(a), cy + r * .34 * Math.sin(a),
+          r * .42, r * .30, a * 180 / Math.PI, shade(base, 1.02 + rnd() * .28));
+  }
+  g.beginPath(); g.arc(cx, cy, r * .42, 0, 2 * Math.PI);
+  g.fillStyle = shade(base, 1.28); g.fill();
+  const turns = 2.2 + rnd() * .6, phase = rnd() * 6.28;   // spiral heart
+  g.beginPath();
+  for (let i = 0; i <= 90; i++) {
+    const t = i / 90, a = phase + t * turns * 2 * Math.PI;
+    const rad = r * .36 * (1 - t) + r * .03;
+    const x = cx + rad * Math.cos(a), y = cy + rad * Math.sin(a);
+    i ? g.lineTo(x, y) : g.moveTo(x, y);
+  }
+  g.strokeStyle = shade(base, 0.28);
+  g.lineWidth = Math.max(3, r * .10); g.stroke();
+  for (let i = 0; i < 3; i++) {                       // petal-edge light
+    const a = rnd() * 2 * Math.PI;
+    petal(g, cx + r * .62 * Math.cos(a), cy + r * .62 * Math.sin(a),
+          r * .26, r * .07, a * 180 / Math.PI + 90, 'rgb(255,150,165)');
+  }
+}
+function leaf(g, cx, cy, len, deg) {
+  petal(g, cx, cy, len, len * .34, deg, shade([34, 96, 52], .8 + rnd() * .35));
+}
+function polygon(g, pts, fill) {
+  g.beginPath();
+  pts.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y));
+  g.closePath(); g.fillStyle = fill; g.fill();
+}
+
+function paintBouquet() {
+  const off = document.createElement('canvas');
+  off.width = W; off.height = H;
+  const g = off.getContext('2d');
+  const cx = W / 2, flap = [226, 228, 238];
+
+  /* paper flaps fanning out behind the roses */
+  polygon(g, [[cx-40,620],[cx-300,360],[cx-185,335],[cx-30,560]], shade(flap,.80));
+  polygon(g, [[cx+40,620],[cx+300,360],[cx+185,335],[cx+30,560]], shade(flap,.88));
+  polygon(g, [[cx-120,560],[cx-225,235],[cx-95,275],[cx-10,540]], shade(flap,.94));
+  polygon(g, [[cx+120,560],[cx+225,235],[cx+95,275],[cx+10,540]], shade(flap,.99));
+
+  /* leaves peeking out */
+  [[-200,450,215],[200,450,-35],[-175,545,150],[175,545,30],
+   [-105,305,240],[105,305,-60],[0,262,-90]]
+    .forEach(([dx, y, a]) => leaf(g, cx + dx, y, 40 + rnd() * 12, a));
+
+  /* 13 roses in a domed cluster, back row first */
+  [[-150,330,62,[172,24,52]],[150,330,62,[172,24,52]],[0,300,68,[186,28,56]],
+   [-205,425,66,[196,30,58]],[205,425,66,[196,30,58]],
+   [-95,395,74,[208,36,64]],[95,395,74,[208,36,64]],[0,430,80,[220,42,70]],
+   [-150,520,68,[200,34,62]],[150,520,68,[200,34,62]],
+   [-55,535,66,[214,40,68]],[55,535,66,[214,40,68]],[0,585,58,[226,48,76]]]
+    .forEach(([dx, y, r, base]) => rose(g, cx + dx, y, r, base));
+
+  /* front wrap cone with fold shading */
+  const tip = [cx, 905], folds = 7;
+  polygon(g, [[cx-235,555],[cx+235,555],tip], shade(flap,.97));
+  for (let i = 0; i < folds; i++) {
+    const x0 = cx-235 + 470*i/folds, x1 = cx-235 + 470*(i+1)/folds;
+    const y0 = 555 + 26*Math.sin(Math.PI*i/folds);
+    const y1 = 555 + 26*Math.sin(Math.PI*(i+1)/folds);
+    let f = (i % 2 ? .66 : 1.04) + .10 * (1 - Math.abs(i - folds/2) / (folds/2));
+    polygon(g, [[x0,y0],[x1,y1],tip], shade(flap, f));
+  }
+  g.beginPath(); g.ellipse(cx, 565, 235, 60, 0, .08*Math.PI, .92*Math.PI);
+  g.strokeStyle = 'rgb(250,250,255)'; g.lineWidth = 5; g.stroke();
+
+  /* ribbon bow */
+  const ribbon = [236, 64, 102], by = 725;
+  petal(g, cx-52, by, 54, 24, -24, shade(ribbon,.92));
+  petal(g, cx+52, by, 54, 24,  24, shade(ribbon,1.0));
+  petal(g, cx-28, by+48, 16, 48,  18, shade(ribbon,.85));
+  petal(g, cx+28, by+48, 16, 48, -18, shade(ribbon,.90));
+  g.beginPath(); g.arc(cx, by, 20, 0, 2*Math.PI);
+  g.fillStyle = shade(ribbon,1.12); g.fill();
+  g.beginPath(); g.arc(cx, by, 8, 0, 2*Math.PI);
+  g.fillStyle = 'rgb(255,170,185)'; g.fill();
+  return off;
+}
+
+/* ---------------- sampling the painting into particles ------------ */
+const STEP = 5;
+const img = paintBouquet().getContext('2d').getImageData(0, 0, W, H).data;
+const particles = [];
+const GLYPHS = '.:*+';
+for (let y = 0; y < H; y += STEP) {
+  for (let x = 0; x < W; x += STEP) {
+    const i = (y * W + x) * 4;
+    if (img[i + 3] <= 40) continue;
+    const lift = v => Math.min(255, 255 * Math.pow(v / 255, .62) * 1.06);
+    const r = lift(img[i]), gg = lift(img[i+1]), b = lift(img[i+2]);
+    const ang = rnd() * 2 * Math.PI, rad = 120 + rnd() * 440;
+    const heightFrac = (y - 230) / 680;
+    particles.push({
+      tx: x, ty: y, r, g: gg, b,
+      sx: W/2 + rad * Math.cos(ang) * .85,
+      sy: 540 + rad * Math.sin(ang),
+      delay: Math.max(.5, Math.min(5.2, 3.0 - heightFrac * 1.7 + rnd() * 1.6)),
+      travel: 1.4 + rnd(),
+      phase: rnd() * 2 * Math.PI,
+      big: rnd() < .25,
+      glyph: GLYPHS[Math.min(3, ((r + gg + b) / 3 / 256 * 4) | 0)],
+    });
+  }
+}
+const stars = Array.from({length: 260}, () => ({
+  x: rnd() * W, y: rnd() * H, phase: rnd() * 2 * Math.PI,
+  speed: .6 + rnd() * 1.6, warm: rnd() < .25,
+}));
+
+/* ---------------- the fake program being typed --------------------- */
+const CODE = [
+  [['def ','#c792ea'],['bouquet','#82aaff'],['(t):','#d6deeb']],
+  [['    angle = ','#d6deeb'],['turn','#82aaff'],['(t)','#d6deeb']],
+  [['    petals = ','#d6deeb'],['bloom','#82aaff'],['(roses=','#d6deeb'],['13','#f78c6c'],[')','#d6deeb']],
+  [['    wrap = ','#d6deeb'],['fold','#82aaff'],['(paper=','#d6deeb'],['"silver"','#c3e88d'],[')','#d6deeb']],
+  [['    return ','#c792ea'],['assemble','#82aaff'],['(petals, wrap)','#d6deeb']],
+  [],
+  [['for ','#c792ea'],['sparkle ','#d6deeb'],['in ','#c792ea'],['starlight:','#d6deeb']],
+  [['    bouquet.','#d6deeb'],['add','#82aaff'],['(sparkle)','#d6deeb']],
+  [],
+  [['print','#82aaff'],['(','#d6deeb'],[`"for ${NAME}"`,'#c3e88d'],[')','#d6deeb']],
+];
+const TOTAL_CHARS = CODE.reduce((s, l) =>
+  s + l.reduce((a, [t]) => a + t.length, 0) + 1, 0);
+const codeEl = document.getElementById('code');
+const esc = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;');
+
+function typeCode(t) {
+  let budget = Math.floor(
+    Math.max(0, Math.min(1, (t - .7) / (9.2 - .7))) * TOTAL_CHARS);
+  let html = '';
+  for (let n = 0; n < CODE.length && budget > 0; n++) {
+    html += `<span class="ln">${n + 1}</span>`;
+    for (const [text, colour] of CODE[n]) {
+      if (budget <= 0) break;
+      const piece = text.slice(0, budget);
+      html += `<span style="color:${colour}">${esc(piece)}</span>`;
+      budget -= piece.length;
+    }
+    budget -= 1;                       // the newline itself
+    html += '\n';
+  }
+  codeEl.innerHTML = html.replace(/\n$/, '') + '<span id="cursor"></span>';
+}
+
+/* ---------------- animation ---------------------------------------- */
+const messageEl = document.getElementById('message');
+const hintEl = document.getElementById('hint');
+let start = performance.now();
+
+function frame(now) {
+  const t = (now - start) / 1000;
+
+  /* sky */
+  const grad = ctx.createRadialGradient(W/2, 520, 60, W/2, 520, 760);
+  grad.addColorStop(0, '#1d1226');
+  grad.addColorStop(.55, '#0a0817');
+  grad.addColorStop(1, '#05050d');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, W, H);
+
+  /* stars */
+  for (const s of stars) {
+    const a = .15 + .8 * Math.pow(.5 + .5 * Math.sin(t * s.speed + s.phase), 2);
+    ctx.fillStyle = s.warm ? `rgba(255,214,170,${a})` : `rgba(200,216,255,${a})`;
+    ctx.fillRect(s.x, s.y, 1.8, 1.8);
+  }
+
+  /* bouquet particles */
+  const settled = Math.max(0, Math.min(1, (t - 6.5) / 2));
+  ctx.font = '11px ui-monospace, Consolas, monospace';
+  for (let i = 0; i < particles.length; i++) {
+    const p = particles[i];
+    const prog = Math.max(0, Math.min(1, (t - p.delay) / p.travel));
+    if (t < p.delay - .35) continue;
+    const ease = 1 - Math.pow(1 - prog, 3);
+    const rx = p.sx + (p.tx - p.sx) * ease;
+    const ry = p.sy + (p.ty - p.sy) * ease;
+    const swirl = (1 - ease) * .9;
+    const ox = p.tx - rx, oy = p.ty - ry;
+    let x = rx + ox * Math.cos(swirl) - oy * Math.sin(swirl) * .35;
+    let y = ry + oy * Math.cos(swirl) + ox * Math.sin(swirl) * .35;
+    x += settled * 5 * Math.sin(t * .9 + p.ty / 260) * ease;
+    y += settled * 3 * Math.sin(t * 1.15) * ease;
+
+    const fade = Math.max(0, Math.min(1, (t - p.delay + .35) / .35));
+    const bright = (prog < 1
+      ? .75 + .45 * Math.sin(t * 6 + p.phase)
+      : 1.0 + .13 * Math.sin(t * 2.4 + p.phase)) * fade;
+    if (bright < .04) continue;
+    const r = Math.min(255, p.r * bright) | 0;
+    const gg = Math.min(255, p.g * bright) | 0;
+    const b = Math.min(255, p.b * bright) | 0;
+
+    ctx.fillStyle = `rgba(${r},${gg},${b},.35)`;          // halo
+    const hs = p.big ? 6.5 : 5;
+    ctx.fillRect(x - hs/2, y - hs/2, hs, hs);
+    ctx.fillStyle = `rgb(${r},${gg},${b})`;               // core
+    const cs = p.big ? 3 : 2.4;
+    ctx.fillRect(x - cs/2, y - cs/2, cs, cs);
+    if (i % 9 === 0) {                                    // ASCII glyph
+      ctx.fillStyle = `rgba(${r},${gg},${b},.9)`;
+      ctx.fillText(p.glyph, x - 4, y + 4);
+    }
+  }
+
+  typeCode(t);
+  if (t > 9.4) messageEl.classList.add('show');
+  if (t > 11) hintEl.classList.add('show');
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);          // autoplay on load
+
+/* tap anywhere to replay */
+document.getElementById('stage').addEventListener('click', () => {
+  start = performance.now();
+  messageEl.classList.remove('show');
+  hintEl.classList.remove('show');
+});
+</script>
+</body>
+</html>
