@@ -190,14 +190,14 @@ let audioSeq=0,audioArmed=false,singingStarted=false,singingPending=false;
 singEl.loop=true; /* the 30s singing repeats until the site is closed */
 function playEl(el){try{el.currentTime=0;const pr=el.play();if(pr&&pr.catch)pr.catch(()=>{});return pr;}catch(e){}}
 function stopEl(el){try{el.pause();el.currentTime=0;}catch(e){}}
-function playSinging(){stopEl(voiceEl);singingStarted=true;singingPending=false;playEl(singEl);}
+function playSinging(){voiceEl.loop=false;stopEl(voiceEl);singingStarted=true;singingPending=false;playEl(singEl);}
 /* NEVER call singEl.play() during opening/portrait. The old muted
    unlock trick was audible on iOS Safari (muted play kept playing),
    so the singing leaked onto the photo page. The voice note's own
    tap-gesture play unlocks audio; if iOS still blocks the delayed
    singing start, it begins on her next tap instead. */
 function tryStartSinging(){
-  singingStarted=true;stopEl(voiceEl);
+  singingStarted=true;voiceEl.loop=false;stopEl(voiceEl);
   try{singEl.currentTime=0;const pr=singEl.play();
     if(pr&&pr.catch)pr.catch(()=>{singingPending=true;});
     singingPending=false;
@@ -209,11 +209,12 @@ document.addEventListener('touchend',()=>{
 document.addEventListener('click',()=>{
   if(singingPending&&sceneIdx>=1)tryStartSinging();
 });
-/* tap to open: ONLY the 7s voice note, during the portrait page.
-   The singing starts in gotoScene() when the next page begins. */
+/* tap to open: ONLY the 7s voice note, LOOPING during the portrait
+   page only. The singing starts in gotoScene() when the next page
+   begins, which also turns the voice loop off and pauses it. */
 function playVoiceForPortrait(){
   audioSeq++;audioArmed=true;singingStarted=false;singingPending=false;
-  voiceEl.onended=null;
+  voiceEl.onended=null;voiceEl.loop=true;
   stopEl(singEl); /* paused, currentTime 0, never played here */
   playEl(voiceEl);
 }
@@ -227,6 +228,7 @@ function playVoiceThenSinging(){
   const seq=++audioSeq;let sung=false;
   const startSinging=()=>{if(sung||seq!==audioSeq)return;sung=true;singingStarted=true;playEl(singEl);};
   stopEl(singEl);
+  voiceEl.loop=false; /* finale replay: voice once, not looping */
   voiceEl.onended=startSinging;
   setTimeout(startSinging,7800);
   const pr=playEl(voiceEl);
