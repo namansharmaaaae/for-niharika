@@ -548,7 +548,8 @@ function drawRose(t,lt){
    deep-red + soft-pink roses, baby's-breath, blush-pink inner wrap,
    cream outer wrap, shiny red ribbon bow. Drawn as layered shapes
    (not points) so it reads instantly as a proper florist bouquet. */
-let dragAngle=0,dragVel=0,dragging=false,lastX=0;
+let dragYaw=0,dragPitch=0,targetYaw=0,targetPitch=0,dragging=false,lastX=0,lastY=0;
+const clampDrag=(v,lim)=>Math.max(-lim,Math.min(lim,v));
 const riseHearts=Array.from({length:14},()=>({x:rnd(.08,.92),y:Math.random(),s:rnd(5,11),sp:rnd(.03,.07),ph:rnd(0,6.28)}));
 function seeded(seed){return()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296;};}
 const RED={dark:'#4d0618',deep:'#7d0f2e',mid:'#a31636',light:'#c92a4a',hi:'#ef7d97'};
@@ -602,13 +603,23 @@ function drawBouquet(t,lt){
   const glow=ctx.createRadialGradient(cx,cy-30,10,cx,cy-30,S*2.3);
   glow.addColorStop(0,'rgba(232,120,150,.24)');glow.addColorStop(1,'transparent');
   ctx.fillStyle=glow;ctx.fillRect(cx-S*2.4,cy-S*2.4,S*4.8,S*4.8);
-  if(!dragging){dragAngle+=dragVel;dragVel*=.95;}
-  const rotY=Math.sin(t*.30)*.38+dragAngle;
+  /* Drag is a gentle tilt, never a full spin: yaw/pitch are clamped to a
+     small natural range and ease back to centre on release, so the flat
+     procedural shapes never flip or show a broken backside. */
+  if(!dragging){targetYaw=0;targetPitch=0;}
+  dragYaw+=(targetYaw-dragYaw)*.14;
+  dragPitch+=(targetPitch-dragPitch)*.14;
+  if(Math.abs(dragYaw)<.0005)dragYaw=0;
+  if(Math.abs(dragPitch)<.0005)dragPitch=0;
+  const rotY=Math.sin(t*.30)*.10+dragYaw;
+  const rotX=Math.sin(t*.23)*.03+dragPitch;
   const cosY=Math.cos(rotY),sinY=Math.sin(rotY);
+  const cosX=Math.cos(rotX),sinX=Math.sin(rotX);
   const bob=Math.sin(t*1.05)*4;
-  /* project bouquet unit -> screen, with depth parallax for drag rotation */
-  const P=(x,y,z)=>{const X=x*cosY+z*sinY,Z=-x*sinY+z*cosY;
-    const persp=2.7/(2.7+Z);return[cx+X*S*persp,cy+bob+y*S*persp,persp];};
+  /* project bouquet unit -> screen, with depth parallax for drag tilt */
+  const P=(x,y,z)=>{const X=x*cosY+z*sinY,Z1=-x*sinY+z*cosY;
+    const Y=y*cosX-Z1*sinX,Z=y*sinX+Z1*cosX;
+    const persp=2.7/(2.7+Z);return[cx+X*S*persp,cy+bob+Y*S*persp,persp];};
   const wrapK=easeIO(lt/2.6);            /* wrap assembles first */
   const bowK=easeIO((lt-6.2)/1.4);       /* bow ties last */
   /* ---- back wrap: cream outer sheets flaring wide ---- */
@@ -916,14 +927,21 @@ openEl.addEventListener('click',()=>{
   gotoScene(0);
 });
 let downX=0,downY=0,downT=0,moved=0;
-cv.addEventListener('pointerdown',e=>{downX=lastX=e.clientX;downY=e.clientY;downT=performance.now();moved=0;dragging=true;});
+cv.addEventListener('pointerdown',e=>{downX=lastX=e.clientX;downY=lastY=e.clientY;downT=performance.now();moved=0;dragging=true;
+  try{cv.setPointerCapture(e.pointerId);}catch(_){}});
 cv.addEventListener('pointermove',e=>{if(!dragging)return;
-  const dx=e.clientX-lastX;lastX=e.clientX;moved+=Math.abs(dx)+Math.abs(e.clientY-downY)*.1;
-  if(sceneIdx===7){dragAngle+=dx*.008;dragVel=dx*.008;}});
-cv.addEventListener('pointerup',e=>{dragging=false;
+  const dx=e.clientX-lastX,dy=e.clientY-lastY;lastX=e.clientX;lastY=e.clientY;
+  moved+=Math.abs(dx)+Math.abs(e.clientY-downY)*.1;
+  if(sceneIdx===7){targetYaw=clampDrag(targetYaw+dx*.005,.35);
+    targetPitch=clampDrag(targetPitch+dy*.0035,.15);}});
+cv.addEventListener('pointerup',e=>{dragging=false;targetYaw=0;targetPitch=0;
   const quick=performance.now()-downT<350;
   if(started&&quick&&moved<8&&sceneIdx>=0&&sceneIdx<7)gotoScene(sceneIdx+1);});
-replayBtn.onclick=e=>{e.stopPropagation();dragAngle=0;playVoiceForPortrait();gotoScene(0);};
+cv.addEventListener('pointercancel',()=>{dragging=false;targetYaw=0;targetPitch=0;});
+/* release outside the canvas must still let the bouquet spring back */
+addEventListener('pointerup',()=>{dragging=false;targetYaw=0;targetPitch=0;});
+addEventListener('pointercancel',()=>{dragging=false;targetYaw=0;targetPitch=0;});
+replayBtn.onclick=e=>{e.stopPropagation();dragYaw=dragPitch=targetYaw=targetPitch=0;playVoiceForPortrait();gotoScene(0);};
 voiceBtn.onclick=e=>{e.stopPropagation();playVoiceThenSinging();};
 singBtn.onclick=e=>{e.stopPropagation();audioSeq++;playSinging();};
 /* deep-link for testing: ?scene=2 */
